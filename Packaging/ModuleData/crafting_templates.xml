@@ -1,0 +1,176 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HybridForgeMod · 混锻武器类型（主模板）
+  ================================================================
+  一个锻造模板 + 全配件池 + 四槽可空 + **类型由主用法推导**（B15 · 2026-10-30）。
+
+  设计要点（每一处都对应已核实的原生代码行为）：
+
+  1. item_type 只能填一个值（模板级），固定 OneHandedWeapon
+     CraftingTemplate.ItemType 全源码只有 Crafting.cs:856 一个消费点，除了写进
+     ItemObject.Type 什么都不做；而 Equipment.IsItemFitsToSlot 把
+     OneHandedWeapon / TwoHandedWeapon / Polearm 写成同一组 case（装备槽完全等价）。
+     ⇒ 玩家看到的"类型"差异全部由 WeaponDescription.weapon_class 承担。
+
+  2. <WeaponDescriptions> 只声明 3 个**类型**
+       hybridforge_any_OneHandedSword / TwoHandedSword / TwoHandedPolearm（单手排第一）
+     ⚠️ 这 3 条只是**首次加载时的样板**：池建好之后
+        `HybridForgeModUsageMatrix.ApplyToTemplate` 会把模板的 WeaponDescriptions
+        **整组替换**成运行期生成的矩阵（3 类型 × 16 档案 × 3 握法 + 旧矩阵行），
+        所以这里写几条不影响玩家最终能选什么。
+     ⚠️ 别把旧 9 类加回来：玩家只选用法，剑 / 斧 / 锤不再分家（B15 维护者 2026-10-30 定）。
+
+  3. <StatsData> 不带 weapon_description 属性
+     CraftingTemplate.cs:239-248：不带就套用到**全部**用法。
+     写法见原生 OneHandedSword（Weight 7.0 / WeaponReach 300 / ... 7 项）。
+
+  4. <UsablePieces> 同样只是占位
+     模板配件池在运行期被替换成 CraftingPiece.All 的全量，见 PoolBuilder。
+     ⚠️ 不登记的件会让 Crafting.cs:575 那道具把 GenerateCraftedItem 直接返回 null。
+
+  5. ⚠️ 所有 id 一律带 hybridforge_ 前缀
+     id 与原生撞名会静默覆盖原生对象（MBObjectManager）。
+-->
+<CraftingTemplates>
+
+	<CraftingTemplate
+		id="hybridforge_any"
+		item_type="OneHandedWeapon"
+		modifier_group="sword"
+		item_holsters="sword_left_hip_3:sword_left_hip:sword_left_hip_2:sword_back"
+		piece_type_to_scale_holster_with="Blade"
+		hidden_piece_types_on_holster="Blade"
+		default_item_holster_position_offset="0,0,-0.1">
+
+		<PieceDatas>
+			<PieceData
+				piece_type="Handle"
+				build_order="0" />
+			<PieceData
+				piece_type="Guard"
+				build_order="1" />
+			<PieceData
+				piece_type="Blade"
+				build_order="2" />
+			<PieceData
+				piece_type="Pommel"
+				build_order="-1" />
+		</PieceDatas>
+
+		<!-- 3 个类型（顺序只对"首次加载的样板"有意义；运行期会被矩阵整组替换） -->
+		<WeaponDescriptions>
+			<WeaponDescription
+				id="hybridforge_any_OneHandedSword" />
+			<WeaponDescription
+				id="hybridforge_any_TwoHandedSword" />
+			<WeaponDescription
+				id="hybridforge_any_TwoHandedPolearm" />
+		</WeaponDescriptions>
+
+		<StatsData>
+			<StatData
+				stat_type="Weight"
+				max_value="7.0" />
+			<StatData
+				stat_type="WeaponReach"
+				max_value="300" />
+			<StatData
+				stat_type="ThrustSpeed"
+				max_value="200" />
+			<StatData
+				stat_type="SwingSpeed"
+				max_value="200" />
+			<StatData
+				stat_type="ThrustDamage"
+				max_value="500" />
+			<StatData
+				stat_type="SwingDamage"
+				max_value="500" />
+			<StatData
+				stat_type="Handling"
+				max_value="200" />
+		</StatsData>
+
+		<!-- 占位（运行期被替换成全量配件池）
+		     ⚠️⚠️ 注释必须写在 <UsablePieces> **外面**！
+		        原生 CraftingTemplate.Deserialize 的**内层** foreach 没有 Attributes==null 保护
+		        （CraftingTemplate.cs:210-212：直接取 childNode4.Attributes["piece_id"]），
+		        容器里放注释节点 ⇒ NullReferenceException ⇒ 整个模板反序列化失败
+		        ⇒ 对象停在"未就绪" ⇒ 被 MBObjectManager.UnregisterNonReadyObjects() 注销。 -->
+		<UsablePieces>
+			<UsablePiece
+				piece_id="hybridforge_empty_blade" />
+		</UsablePieces>
+
+	</CraftingTemplate>
+
+	<!-- ======================================================================
+	     远程混锻（v1.2.0）：仿制弓箭 / 弩矢的弹药
+	     ======================================================================
+	     · 运行期由 HybridForgeModPoolBuilder 填全量配件池（含两个工程器械头），
+	       空件排在列表最前 ⇒ 四个部位默认选「空」（None）。
+	     · 两个描述符 hybridforge_ranged_Arrow / _Bolt 由 HybridForgeModRangedState
+	       按面板的「弓 / 弩」单选，把选中那个的 AvailablePieces 填满、另一个清空
+	       ⇒ GenerateCraftedItem 只生成选中的那一条。
+	     · item_type 先写 Arrows；选「弩」时由 HybridForgeModRangedPatch 在
+	       Crafting.GenerateItem 之后把 ItemObject.Type 改成 Bolts。
+	     · modifier_group 用原生箭矢的 arrow（弩矢另设由运行期改）。 -->
+	<CraftingTemplate
+		id="hybridforge_ranged"
+		item_type="Arrows"
+		modifier_group="arrow"
+		item_holsters="javelins:javelins_2:bow_hip:bow_hip_2"
+		piece_type_to_scale_holster_with="Handle"
+		hidden_piece_types_on_holster="Guard:Handle:Pommel"
+		default_item_holster_position_offset="0,0,-0.1"
+		always_show_holster_with_weapon="true"
+		rotate_weapon_in_holster="true">
+
+		<PieceDatas>
+			<PieceData
+				piece_type="Handle"
+				build_order="0" />
+			<PieceData
+				piece_type="Guard"
+				build_order="1" />
+			<PieceData
+				piece_type="Blade"
+				build_order="2" />
+			<PieceData
+				piece_type="Pommel"
+				build_order="-1" />
+		</PieceDatas>
+
+		<WeaponDescriptions>
+			<WeaponDescription
+				id="hybridforge_ranged_Arrow" />
+			<WeaponDescription
+				id="hybridforge_ranged_Bolt" />
+		</WeaponDescriptions>
+
+		<StatsData>
+			<StatData
+				stat_type="Weight"
+				max_value="20.0" />
+			<StatData
+				stat_type="MissileDamage"
+				max_value="500" />
+			<StatData
+				stat_type="MissileSpeed"
+				max_value="200" />
+			<StatData
+				stat_type="Accuracy"
+				max_value="100" />
+			<StatData
+				stat_type="StackAmount"
+				max_value="100" />
+		</StatsData>
+
+		<UsablePieces>
+			<UsablePiece
+				piece_id="hybridforge_empty_blade" />
+		</UsablePieces>
+
+	</CraftingTemplate>
+
+	</CraftingTemplates>

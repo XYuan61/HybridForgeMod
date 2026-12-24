@@ -1,0 +1,181 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HybridForgeMod · 自建"空配件"
+  ================================================================
+  为什么需要这个文件：
+    原生 805 件配件里只有 24 件是"空件"（材料成本全为 0），而且
+      · Blade 空件只有长杆系能用（剑/匕首/斧/锤模板一件都没有）
+      · 唯一的 Handle 空件 spear_handle_19_2 是 is_hidden="true"、玩家选不到
+    ⇒ 要实现"四槽位都可以为空"，Blade 与 Handle 必须自建。
+
+  空件的判定是"算出来的"，不是 XML 属性：
+    CraftingPiece.IsEmptyPiece => _materialCosts.All(cost => cost == 0)
+  所以本文件里的件**一律不写 <Materials> 子节点** = 材料全 0 = 空件 = 不消耗材料。
+
+  照抄原生 default_polearm_pommel / default_polearm_guard 的写法：
+    name="{=koX9okuG}None"   ← 复用原生就叫 "None" 的那个本地化键
+    mesh=""                  ← 空 mesh：屏幕上不显示任何模型
+    is_default="true"        ← 开局即可选，不需要解锁
+
+  ⚠️ 与原生那两件的**唯一两处刻意偏离**（原因见下）：
+    1) length="2" 而不是 "0"
+       CraftingPiece.Deserialize 里，若既没有 length 也没有 distance_to_next_piece
+       会直接取 xmlAttribute3.Value ⇒ NRE。原生写了 length="0" 所以安全；
+       我们给 2cm 是为了让几何量有非零底座，避免极端组合下的退化。
+    2) weight="0.02" 而不是 "0"
+       Crafting.cs 的 CalculateCenterOfMass 结尾是 num / _currentWeaponWeight，
+       四槽全装空件时总重为 0 ⇒ 0/0 = NaN ⇒ 重心/惯性/挥速/伤害一路 NaN。
+       给极小非零重量即可规避，而 IsEmptyPiece 判的是**材料**不是重量 ⇒ 不影响"空件"语义。
+-->
+<CraftingPieces>
+
+	<!-- ========== 空刀身（Blade 槽）==========
+	     ⚠️ 必须带 <BladeData>：Crafting.cs 有 5 处无保护地读
+	        UsedPieces[0].CraftingPiece.BladeData，缺了会在锻造的瞬间 NRE。
+	     不写 <Thrust> ⇒ ThrustDamageType 保持构造器默认的 Invalid
+	        ⇒ 这件武器"不能刺击"，UI 也不显示刺击行（原生木矛头就是这写法）。
+	     ⚠️⚠️ body_name 必须是**真实存在的物理体名**，绝不可以留空串（2026-10-06 崩溃事故）：
+	        ItemObject.InitCraftedItemObject 里是 body_name 的**唯一**出口 ——
+	            itemObject.BodyName = bladeData?.BodyName;
+	        `?.` 只挡 null、**不挡空串** ⇒ body_name="" 会原样写进 ItemObject.BodyName，
+	        而物理体表里没有 "" 这个键 ⇒ 引擎拿着它建物理体时取回野指针。
+	        指纹：进战斗后 "Render Requested: <武器id>" 紧跟一次
+	              TaleWorlds_Native 的 Access violation，寄存器是**野地址**（不是 0）。
+	        取证：原生 805 件配件里 body_name= 出现 303 次、**空串 0 次** —— 空串从来不是合法写法。
+	        选 bo_spear_b 的理由：它是 Blade 槽的通用物理体（34 件 spear_blade_* 全用它），
+	                          且日志 "Preload physics: bo_spear_b" 直接证明它会被正常加载。
+	        ⚠️ mesh="" 是安全的（原生 default_polearm_pommel 就这么写），只有 body_name 不行。 -->
+	<CraftingPiece
+		id="hybridforge_empty_blade"
+		name="{=koX9okuG}None"
+		tier="1"
+		piece_type="Blade"
+		mesh=""
+		culture="Culture.empire"
+		length="2"
+		weight="0.02"
+		is_default="true">
+		<BladeData
+			stack_amount="1"
+			physics_material="wood_weapon"
+			body_name="bo_spear_b">
+			<Swing
+				damage_type="Blunt"
+				damage_factor="0.05" />
+		</BladeData>
+	</CraftingPiece>
+
+	<!-- ========== 空手柄（Handle 槽）==========
+	     原生的那唯一一个空柄被 is_hidden 封死，所以必须自建。
+	     ⚠️ 手柄决定武器类型 ⇒ 这件不属于任何原生模板，
+	        运行期由 HybridForgeModPoolBuilder 的"兜底类别"给它一个归属，
+	        否则它会一个 description 都匹配不上 ⇒ 产出空壳武器。 -->
+	<CraftingPiece
+		id="hybridforge_empty_handle"
+		name="{=koX9okuG}None"
+		tier="1"
+		piece_type="Handle"
+		mesh=""
+		culture="Culture.empire"
+		length="2"
+		weight="0.02"
+		is_default="true" />
+
+	<!-- ========== 空护手（Guard 槽）==========
+	     与空刃/空柄同一风格：mesh="" 不显示模型、不写 <Materials>（材料全 0 ⇒ IsEmptyPiece）、
+	     极小非零重量（避免"四槽全空"时 Crafting.cs:279 的 0/0）。
+	     ⚠️ 为什么不再复用原生的 default_polearm_guard：
+	        它 weight="0"、与我们的件风格不一；运行期会把"材料全 0 **且没有模型**"的原生件
+	        从配件池里排除掉，统一由我们自建的这四个空件承担"不装"这一职责。 -->
+	<CraftingPiece
+		id="hybridforge_empty_guard"
+		name="{=koX9okuG}None"
+		tier="1"
+		piece_type="Guard"
+		mesh=""
+		culture="Culture.empire"
+		length="0"
+		weight="0.02"
+		is_default="true" />
+
+	<!-- ========== 空配重（Pommel 槽）========== -->
+	<CraftingPiece
+		id="hybridforge_empty_pommel"
+		name="{=koX9okuG}None"
+		tier="1"
+		piece_type="Pommel"
+		mesh=""
+		culture="Culture.empire"
+		length="0"
+		weight="0.02"
+		is_default="true" />
+
+	<!-- ⚠️ 保留说明：18 面旗子 spear_banner_* 也是"材料全 0"，但它们**有模型**、是原生真实配件
+	     （长矛挂旗就是靠它们）⇒ 排除规则特意带上"没有模型"这一条，旗子一律保留。 -->
+
+	<!-- ========== 远程混锻专用「头」：火罐（原版投石机 Fire Pot） ==========
+	     原版物品 pot_projectile：mesh=projectile_pot、physics_material=burning_jar、
+	     body_name=bo_projectile_rock。命中爆炸（Burning + AffectsAreaBig 等 flags）
+	     由生成期补丁 HybridForgeModRangedPatch 按件 id 补进武器组件，这里只带 BladeData。
+	     ⚠️ 只进远程混锻模板的配件池（PoolBuilder 按 id 排除，近战混锻看不到它）。 -->
+	<CraftingPiece
+		id="hybridforge_fire_pot_head"
+		name="{=HP1GzM8l}Fire Pot"
+		tier="3"
+		piece_type="Blade"
+		mesh="projectile_pot"
+		length="25"
+		weight="2.5"
+		is_default="true">
+		<BladeData
+			stack_amount="1"
+			physics_material="burning_jar"
+			body_name="bo_projectile_rock">
+			<Thrust
+				damage_type="Blunt"
+				damage_factor="1.0" />
+			<Swing
+				damage_type="Blunt"
+				damage_factor="1.0" />
+		</BladeData>
+		<Materials>
+			<Material
+				id="Wood"
+				count="1" />
+			<Material
+				id="Iron1"
+				count="1" />
+		</Materials>
+	</CraftingPiece>
+
+	<!-- ========== 远程混锻专用「头」：葡萄弹（原版投石机 Grapeshot，散射的小石子） ==========
+	     原版物品 grapeshot_stack / grapeshot_projectile：mesh=projectile_grapeshot_piece_a、
+	     physics_material=boulder_stone、body_name=bo_projectile_grapeshot_piece_a。 -->
+	<CraftingPiece
+		id="hybridforge_grapeshot_head"
+		name="{=ZeU1fvdz}Grapeshot Stack"
+		tier="3"
+		piece_type="Blade"
+		mesh="projectile_grapeshot_piece_a"
+		length="16"
+		weight="1.2"
+		is_default="true">
+		<BladeData
+			stack_amount="1"
+			physics_material="boulder_stone"
+			body_name="bo_projectile_grapeshot_piece_a">
+			<Thrust
+				damage_type="Blunt"
+				damage_factor="1.0" />
+			<Swing
+				damage_type="Blunt"
+				damage_factor="1.0" />
+		</BladeData>
+		<Materials>
+			<Material
+				id="Iron1"
+				count="2" />
+		</Materials>
+	</CraftingPiece>
+
+</CraftingPieces>

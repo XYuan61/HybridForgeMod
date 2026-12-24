@@ -1,0 +1,75 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HybridForgeMod · SubModule.xml（**一包多版本**：挂 Bannerlord.ModuleLoader）
+  ================================================================
+  与工作区其它 mod 同一形态：本文件挂的是**加载器**，实现 dll 由加载器按游戏版本挑。
+  五个实现 dll：HybridForgeMod.v1.3.15 / v1.4.5 / v1.4.6 / v1.4.7 / v1.4.8
+  （每个都靠 `Source\AssemblyMeta\GameVersion_vX_Y_Z.cs` 声明自己的 GameVersion）。
+  ⚠️ 加载器 dll 用**替身名 `MixForge`** —— 它的程序集名必须全局唯一，而 `HybridForgeMod`
+     有 14 字符、直接换名会让堆布局位移导致 dll 报废；`MixForge` 与母本等长（8 字符）。
+
+  ⚠️ 三个 XmlNode 的 id 必须与各自 XML 的**根元素名**一致：
+       CraftingPieces → <CraftingPieces>
+       WeaponDescriptions → <WeaponDescriptions>
+       CraftingTemplates → <CraftingTemplates>
+  ⚠️ path 不带 .xml 后缀。
+  ⚠️ 必须 DependedModules 里依赖 Native —— 我们的 XML 引用了原生配件 id，
+     必须在原生之后加载才解析得到（MBObjectManager 是先注册先得）。
+-->
+<Module>
+	<Name value="HybridForgeMod"/>
+	<Id value="HybridForgeMod"/>
+	<Version value="v1.2.0"/>
+	<SingleplayerModule value="true"/>
+	<MultiplayerModule value="false"/>
+	<DependedModules>
+		<DependedModule Id="Bannerlord.Harmony"/>
+		<DependedModule Id="Bannerlord.ButterLib"/>
+		<DependedModule Id="Bannerlord.UIExtenderEx"/>
+		<DependedModule Id="Bannerlord.MBOptionScreen"/>
+		<DependedModule Id="Native"/>
+		<DependedModule Id="SandBoxCore"/>
+		<DependedModule Id="Sandbox"/>
+		<DependedModule Id="StoryMode"/>
+	</DependedModules>
+	<SubModules>
+		<!-- ⚠️ 挂的是**加载器**、不是我们的实现 dll：
+		     加载器按 Tag `LoaderFilter` 在本模块目录里找 `HybridForgeMod.v*.dll`，
+		     再读每个候选的 `AssemblyMetadata("GameVersion")`，挑与当前游戏版本一致的那个。 -->
+		<SubModule>
+			<Name value="Bannerlord Module Loader" />
+			<DLLName value="Bannerlord.ModuleLoader.MixForge.dll" />
+			<SubModuleClassType value="Bannerlord.ModuleLoader.SubModule" />
+			<Tags>
+				<Tag key="LoaderFilter" value="HybridForgeMod.v*.dll" />
+				<Tag key="DedicatedServerType" value="none" />
+				<Tag key="IsNoRenderModeElement" value="false" />
+			</Tags>
+		</SubModule>
+	</SubModules>
+	<Xmls>
+		<!-- ⚠️⚠️ 这一条**必须**有：module_strings.xml 不是"按约定文件名自动加载"的，
+		     要在 SubModule.xml 里显式声明 XmlName id="GameText"（原生与同类 mod 都这么写）。
+		     漏掉它 ⇒ str_crafting_template.* / str_weapon_usage.* 全部查不到
+		     ⇒ 界面上**武器种类名会显示成 ERROR**（2026-10-06 实测踩过）。
+		     放在最前面，让字符串先于其它 XML 就位。 -->
+		<XmlNode>
+			<XmlName id="GameText" path="module_strings" />
+		</XmlNode>
+		<XmlNode>
+			<XmlName id="CraftingPieces" path="crafting_pieces" />
+			<IncludedGameTypes>
+				<GameType value="Campaign" />
+				<GameType value="CampaignStoryMode" />
+				<GameType value="CustomGame" />
+				<GameType value="EditorGame" />
+			</IncludedGameTypes>
+		</XmlNode>
+		<XmlNode>
+			<XmlName id="WeaponDescriptions" path="weapon_descriptions" />
+		</XmlNode>
+		<XmlNode>
+			<XmlName id="CraftingTemplates" path="crafting_templates" />
+		</XmlNode>
+	</Xmls>
+</Module>

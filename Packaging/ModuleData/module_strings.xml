@@ -1,0 +1,25 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HybridForgeMod · 本地化
+  ================================================================
+  两个键的约定（照抄原生 / 第三方同类 mod 的写法）：
+    str_crafting_template.<模板 id>       → 铁匠铺「选择要锻造什么」里显示的模板名
+    str_weapon_usage.<描述符 id>          → 该武器用法的显示名
+  ⚠️ 不写这里的话，界面上会直接把 str_crafting_template.hybridforge_any 原样显示出来。
+  ⚠️ 这份 module_strings.xml **必须**在 SubModule.xml 里声明 XmlName id="GameText"（不是按文件名自动读），
+     漏了就是界面上一片 ERROR（2026-10-06 实测）。
+-->
+<strings>
+
+	<string id="str_crafting_template.hybridforge_any" text="混锻" />
+	<string id="str_crafting_template.hybridforge_ranged" text="远程混锻" />
+
+	<string id="str_weapon_usage.hybridforge_any_OneHandedSword" text="单手" />
+	<string id="str_weapon_usage.hybridforge_any_TwoHandedSword" text="双手" />
+	<string id="str_weapon_usage.hybridforge_any_TwoHandedPolearm" text="长杆" />
+
+	<!-- 远程混锻：两个用法（面板只选「弓 / 弩」） -->
+	<string id="str_weapon_usage.hybridforge_ranged_Arrow" text="弓（箭矢）" />
+	<string id="str_weapon_usage.hybridforge_ranged_Bolt" text="弩（弩矢）" />
+
+</strings>

@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HybridForgeMod · 模块 XML 资源清单（运行期由 XmlResource.GetMbprojxmls 读取）
+  ================================================================
+  ⚠️ 引擎只认 <base> 下的 <file> 节点（XmlResource.cs:114-146）；
+     写成 <Module id=… /> 读不到 —— 工作区几个 mod 就是这种写法，实测不生效。
+  ⚠️ id 必须与原生资源 id 对齐：soln_item_usage_sets。
+     多个模块声明同一个 id ⇒ 引擎按模块加载顺序合并（MBObjectManager.cs:920-947）。
+  ⚠️ 只声明我们自己新增的资源，不要重复声明原生已有的文件。
+-->
+<base xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" type="solution">
+	<file id="soln_item_usage_sets" name="ModuleData/item_usage_sets.xml" type="item_usage_set" />
+</base>

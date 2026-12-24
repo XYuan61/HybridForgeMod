@@ -1,0 +1,138 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HybridForgeMod · 用法（WeaponDescription）
+  ================================================================
+  【B15 · 2026-10-30】只剩 3 个**类型**（单手 / 双手 / 长杆），每个对应一个动作家族：
+
+    hybridforge_any_OneHandedSword    weapon_class=OneHandedSword    ← 剑 / 斧 / 锤 / 匕首 共用
+    hybridforge_any_TwoHandedSword    weapon_class=TwoHandedSword    ← 双手剑 / 斧 / 锤 共用
+    hybridforge_any_TwoHandedPolearm  weapon_class=TwoHandedPolearm  ← 长杆 / 枪 / 矛 共用
+
+  为什么能这样合：剑 / 斧 / 锤在熟练度、`ItemType`、命令动画、动作集上本就同组
+  （`WeaponComponentData.GetRelevantSkillFromWeaponClass` 只有 OneHanded / TwoHanded / Polearm 三档）；
+  玩家能感觉到的差别只剩「一刀穿多人 / 卡刀 / 价值系数」三条，按剑类统一后由破防穿透照旧承担。
+
+  投掷**不在这里**：投掷必须独立模板（`item_type="Thrown"` + 弹药数），见
+  `内部方案文档\B12_投掷武器独立模板_方案.md`；在那之前「投掷」仍是一条可勾的**用法档案**。
+
+  玩家真正选的不是这里，而是面板里的 16 条「用法」档案（`HybridForgeModProfileTable`）；
+  每条档案按自己的 group 落到上面某一个 class（单手档 → OneHandedSword，以此类推）。
+
+  为什么必须自建而不是直接引用原生 id：
+    WeaponDescription._availablePieces 是私有 MBList、没有任何公开的追加口
+    ⇒ 用原生 id 就等于用原生的配件清单，我们的"全配件混用"就落不了地。
+
+  ⚠️ <AvailablePieces> 里的每一条都只是**占位**：
+     它保证 _availablePieces 不为 null（否则 Crafting.cs:593 的 foreach 直接 NRE），
+     真正的清单由 HybridForgeModPoolBuilder 在运行期清空后重填（3 个类型都填**全量件**）。
+  ⚠️ 这里的 features / WeaponFlags 只是"样板"：玩家勾了具体用法后，模板的
+     `WeaponDescriptions` 会被 `HybridForgeModUsageMatrix.ApplyToTemplate` **整组替换**成
+     运行期生成的描述符数组（每种类型 × 16 档案 × 3 握法），这 3 个只在首次加载时当样板用。
+  ⚠️ 顺序有意义：**单手必须排第一** —— 原生缩略图硬取 `Weapons[0]` 的 class 决定相机与摆位。
+  ⚠️ id 一律带 hybridforge_ 前缀，撞名会静默覆盖原生对象。
+-->
+<WeaponDescriptions>
+
+	<!-- ===== 单手（剑 / 斧 / 锤 / 匕首 共用） ===== -->
+	<WeaponDescription
+		id="hybridforge_any_OneHandedSword"
+		weapon_class="OneHandedSword"
+		item_usage_features="onehanded:block:shield:swing:thrust">
+		<WeaponFlags>
+			<WeaponFlag
+				value="MeleeWeapon" />
+		</WeaponFlags>
+		<AvailablePieces>
+			<AvailablePiece
+				id="hybridforge_empty_blade" />
+		</AvailablePieces>
+	</WeaponDescription>
+
+	<!-- ===== 双手（双手剑 / 斧 / 锤 共用） ===== -->
+	<WeaponDescription
+		id="hybridforge_any_TwoHandedSword"
+		weapon_class="TwoHandedSword"
+		item_usage_features="twohanded:block:swing:thrust">
+		<WeaponFlags>
+			<WeaponFlag
+				value="MeleeWeapon" />
+			<WeaponFlag
+				value="NotUsableWithOneHand" />
+		</WeaponFlags>
+		<AvailablePieces>
+			<AvailablePiece
+				id="hybridforge_empty_blade" />
+		</AvailablePieces>
+	</WeaponDescription>
+
+	<!-- ===== 长杆（长杆 / 枪 / 矛 共用） ===== -->
+	<WeaponDescription
+		id="hybridforge_any_TwoHandedPolearm"
+		weapon_class="TwoHandedPolearm"
+		item_usage_features="polearm:block:long:shield:swing:thrust">
+		<WeaponFlags>
+			<WeaponFlag
+				value="MeleeWeapon" />
+			<WeaponFlag
+				value="NotUsableWithOneHand" />
+			<WeaponFlag
+				value="WideGrip" />
+			<WeaponFlag
+				value="TwoHandIdleOnMount" />
+		</WeaponFlags>
+		<AvailablePieces>
+			<AvailablePiece
+				id="hybridforge_empty_blade" />
+		</AvailablePieces>
+	</WeaponDescription>
+
+	<!-- ===== 远程混锻：箭矢（弓用） =====
+	     只服务远程模板 hybridforge_ranged。弹药是「IsAmmo」：不带 MeleeWeapon / RangedWeapon 位
+	     （WeaponMask 必须为空），只带 Consumable + 弹药行为 flags。
+	     item_usage_features="arrow:top" → GetItemUsage 拼出 arrow_top（照抄原生箭矢 item_usage）。
+	     CanKillEvenIfBlunt：钝击箭也能击杀（原生 SP 钝器靠 flag / 专长）。 -->
+	<WeaponDescription
+		id="hybridforge_ranged_Arrow"
+		weapon_class="Arrow"
+		item_usage_features="arrow:top">
+		<WeaponFlags>
+			<WeaponFlag
+				value="Consumable" />
+			<WeaponFlag
+				value="AmmoSticksWhenShot" />
+			<WeaponFlag
+				value="AmmoBreaksOnBounceBack" />
+			<WeaponFlag
+				value="CanKillEvenIfBlunt" />
+		</WeaponFlags>
+		<AvailablePieces>
+			<AvailablePiece
+				id="hybridforge_empty_blade" />
+		</AvailablePieces>
+	</WeaponDescription>
+
+	<!-- ===== 远程混锻：弩矢（弩用） =====
+	     item_usage_features 留空 → GetItemUsage 返回 ""（照抄原生弩矢 item_usage=""）。 -->
+	<WeaponDescription
+		id="hybridforge_ranged_Bolt"
+		weapon_class="Bolt"
+		item_usage_features="">
+		<WeaponFlags>
+			<WeaponFlag
+				value="Consumable" />
+			<WeaponFlag
+				value="AmmoSticksWhenShot" />
+			<WeaponFlag
+				value="AmmoBreaksOnBounceBack" />
+			<WeaponFlag
+				value="CanKillEvenIfBlunt" />
+			<WeaponFlag
+				value="AttachAmmoToVisual" />
+		</WeaponFlags>
+		<AvailablePieces>
+			<AvailablePiece
+				id="hybridforge_empty_blade" />
+		</AvailablePieces>
+	</WeaponDescription>
+
+</WeaponDescriptions>
